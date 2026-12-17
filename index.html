@@ -2915,6 +2915,8 @@ ${url}`;
   }
   const UW_URL = "https://n8n.clothinco.in/webhook/factory-uniware-push-9f0c42", UW_KEY = "9f0c423ae2fd359b84ea99ad";
   const UW_FAC = [["THE_MUSK", "The Musk"], ["clothinco", "Clothinco"]];
+  const UW_BUSY = /* @__PURE__ */ new Set();
+  const UW_BUSY_MSG = "A push for this is still running. Wait for it to finish \u2013 do not push again.";
   function canUwPush() {
     const m = me();
     return !!m && (m.id === "owner" || m.role === "Warehouse Receiver & Pusher");
@@ -2931,6 +2933,7 @@ ${url}`;
     return [design, c, z].filter(Boolean).join("_");
   }
   function uwPushSheet(design) {
+    if (UW_BUSY.has("design:" + design)) return toast(UW_BUSY_MSG);
     const cs = stockAgg().agg[design] || {};
     const pushed = uwPushed(design);
     const rows = [];
@@ -2988,6 +2991,15 @@ ${url}`;
       if (r.bad) return $("#uwErr", sh).textContent = r.bad;
       if (r.tp && !fac) return $("#uwErr", sh).textContent = "Select the warehouse first.";
       if (!r.tp && !r.tb) return $("#uwErr", sh).textContent = "Enter the pieces to push.";
+      if (UW_BUSY.has("design:" + design)) return $("#uwErr", sh).textContent = UW_BUSY_MSG;
+      {
+        const csNow = stockAgg().agg[design] || {}, pNow = uwPushed(design);
+        for (const row of rows) {
+          const leftNow = ((csNow[row.c] || {})[row.z] || 0) - (pNow[row.k] || 0);
+          if ((r.push[row.k] || 0) + (r.b2b[row.k] || 0) > leftNow) return $("#uwErr", sh).textContent = row.sku + ": already pushed. Close and check again.";
+        }
+      }
+      UW_BUSY.add("design:" + design);
       const btn = e.target.querySelector("[type=submit]");
       btn.disabled = true;
       btn.textContent = "Pushing\u2026";
@@ -3030,6 +3042,7 @@ ${url}`;
         if (fails.length) allOk = false;
         msgs.push(`<div><b>${esc(facName(fac))}:</b> ${Object.values(ok).reduce((a, b) => a + b, 0)} pcs pushed${fails.length ? `<div style="color:var(--bad)">${fails.map(esc).join("<br>")}</div>` : " \u2713"}</div>`);
       }
+      UW_BUSY.delete("design:" + design);
       $("#uwRes", sh).innerHTML = msgs.join("");
       btn.disabled = false;
       btn.textContent = "Push to Uniware";
@@ -3266,6 +3279,7 @@ ${url}`;
     }).join("");
   }
   function uwRecSheet(key) {
+    if (UW_BUSY.has("rec:" + key)) return toast(UW_BUSY_MSG);
     const r = whRecFind(key);
     if (!r || !r.uwLeftQ) return toast("Already pushed.");
     const design = r.lot.design;
@@ -3315,6 +3329,10 @@ ${url}`;
       if (x.bad) return $("#urErr", sh).textContent = x.bad;
       if (!fac) return $("#urErr", sh).textContent = "Select the warehouse first.";
       if (!x.tp) return $("#urErr", sh).textContent = "Enter the pieces to push.";
+      if (UW_BUSY.has("rec:" + key)) return $("#urErr", sh).textContent = UW_BUSY_MSG;
+      const fresh = whRecFind(key);
+      for (const [k, q] of Object.entries(x.push)) if (!fresh || q > ((fresh.uwLeft || {})[k] || 0)) return $("#urErr", sh).textContent = uwSku(design, ...splitCK(k)) + ": already pushed. Close and check the record.";
+      UW_BUSY.add("rec:" + key);
       const btn = e.target.querySelector("[type=submit]");
       btn.disabled = true;
       btn.textContent = "Pushing…";
@@ -3348,6 +3366,7 @@ ${url}`;
         }
       }
       const n = Object.values(ok).reduce((a, b) => a + b, 0);
+      UW_BUSY.delete("rec:" + key);
       $("#urRes", sh).innerHTML = `<div><b>${esc(facName(fac))}:</b> ${n} pcs pushed${fails.length ? `<div style="color:var(--bad)">${fails.map(esc).join("<br>")}</div>` : " ✓"}</div>`;
       btn.disabled = false;
       btn.textContent = "Push to Uniware";
