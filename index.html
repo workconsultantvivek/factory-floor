@@ -1353,6 +1353,12 @@ ${url}`;
     const made = {};
     for (const v of stageEntries(l, "stitching")) made[v.w] = (made[v.w] || 0) + (+v.q || 0);
     const load = (wid) => lotsSorted().reduce((a, x) => a + myOpen(x, "stitching", wid).total, 0);
+    const alt = {};
+    for (const v of Object.values((l.prog || {}).stitching || {})) if (v && v.w) {
+      if (v.st === "approved") alt[v.w] = (alt[v.w] || 0) + (+v.alt || 0);
+      else if (v.st === "rejected") alt[v.w] = (alt[v.w] || 0) + (+v.q || 0);
+    }
+    for (const v of Object.values(l.irAlt || {})) if (v && v.w) alt[v.w] = (alt[v.w] || 0) + Object.values(nz(v.sz || {})).reduce((a, n) => a + (+n || 0), 0);
     const sh = sheet("Who to allocate \u00B7 " + l.lotNo, `<div class="list">
     <div class="card list" style="gap:4px"><div class="dname">${esc(l.design)}</div><b>${R} pcs left to give</b>${(() => { const n = activeWorkers().filter((w) => w.role === "Stitcher" && w.leave); return n.length ? `<div class="small muted">Not shown \u2013 at leave: ${n.map((w) => esc(w.name)).join(", ")}</div>` : ""; })()}${(() => { const n = sts.filter(helperBlocked); return n.length ? `<div class="small muted">Not shown \u2013 helpers: ${n.map((w) => esc(w.name)).join(", ")}</div>` : ""; })()}<div class="small muted">Stitchers who got fewer pieces from this lot come first, so everyone gets a fair share.</div></div>
     <div id="whoList"></div></div>`);
@@ -1385,8 +1391,8 @@ ${url}`;
       }
       const rows = srt.slice().sort((a, b) => sug[b.id] - sug[a.id] || g(a) / wt(a) - g(b) / wt(b) || load(a.id) - load(b.id));
       const helpers = (w) => machineMates(w).filter((x) => isHelper(x) && !x.leave);
-      $("#whoList", sh).innerHTML = `<div class="tablewrap"><table class="dtab"><thead><tr><th>Stitcher</th><th>Got</th><th>Made</th><th>In hand</th><th>Give</th></tr></thead><tbody>${rows.map((w) => `<tr><td><b>${esc(w.name)}</b>${wt(w) > 1 ? ` <span class="chip line">${wt(w)}\xD7</span><div class="small muted">with helper ${helpers(w).map((x) => esc(wBase(x.name))).join(", ")}</div>` : ""}${R ? `<div style="margin-top:4px"><button type="button" class="btn ${sug[w.id] ? "accent" : "alt"} sm" data-wgo="${w.id}">Allocate</button></div>` : ""}</td><td>${g(w)}</td><td>${made[w.id] || 0}</td><td>${load(w.id)}</td><td><b>${sug[w.id] || "\u2014"}</b></td></tr>`).join("")}</tbody></table></div>
-      <div class="small muted">Got = pieces given from this lot \u00B7 Made = pieces submitted from this lot \u00B7 In hand = pieces with them now from all lots \u00B7 Give = suggested pieces to make it even. A stitcher with helpers on the same machine gets one share per person (1 helper = 2\xD7, 2 helpers = 3\xD7).</div>`;
+      $("#whoList", sh).innerHTML = `<div class="tablewrap"><table class="dtab"><thead><tr><th>Stitcher</th><th>Total allocated</th><th>Submitted</th><th>On hand</th><th>Alter</th></tr></thead><tbody>${rows.map((w) => `<tr><td><b>${esc(w.name)}</b>${wt(w) > 1 ? ` <span class="chip line">${wt(w)}\xD7</span><div class="small muted">with helper ${helpers(w).map((x) => esc(wBase(x.name))).join(", ")}</div>` : ""}${R ? `<div style="margin-top:4px"><button type="button" class="btn ${sug[w.id] ? "accent" : "alt"} sm" data-wgo="${w.id}">Allocate</button></div>` : ""}</td><td>${g(w)}</td><td>${made[w.id] || 0}</td><td>${load(w.id)}</td><td><b>${alt[w.id] || 0}</b></td></tr>`).join("")}</tbody></table></div>
+      <div class="small muted">Total allocated = pieces given from this lot \u00B7 Submitted = pieces submitted from this lot \u00B7 On hand = pieces with them now from all lots \u00B7 Alter = pieces marked alter from this lot (checker + ironing). The highlighted Allocate button shows who should get pieces next for a fair share. A stitcher with helpers on the same machine gets one share per person (1 helper = 2\xD7, 2 helpers = 3\xD7).</div>`;
     };
     sh.addEventListener("click", (e) => {
       const b = e.target.closest("[data-wgo]");
